@@ -1,0 +1,24 @@
+{
+  "name": "offsec-browser",
+  "version": "0.1.0",
+  "description": "Chrome/Chromium Model Context Protocol (MCP) server for offensive-security runtime PoC testing: navigation, JS evaluation, console/network capture, request interception & tampering, cookie control, server-side request replay, XSS reflection probes, and safe reuse of existing browser profiles. Headless and headed.",
+  "type": "module",
+  "main": "server.mjs",
+  "bin": { "offsec-browser": "server.mjs" },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node test/smoke.mjs"
+  },
+  "keywords": [
+    "mcp", "model-context-protocol", "chrome", "chromium", "browser-automation",
+    "playwright", "offensive-security", "pentesting", "bug-bounty", "xss",
+    "request-interception", "security-testing", "ai-agent", "claude", "opencode",
+    "web-security", "recon", "headed", "headless"
+  ],
+  "license": "MIT",
+  "engines": { "node": ">=18" },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.0",
+    "playwright-core": "^1.66.0"
+  }
+}

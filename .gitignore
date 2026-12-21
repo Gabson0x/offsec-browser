@@ -1,0 +1,11 @@
+node_modules/
+npm-debug.log*
+*.log
+.env
+.DS_Store
+# runtime artifacts (never commit browser state)
+profiles/
+shots/
+*-profile/
+attach-test*/
+node_modules
