@@ -21,9 +21,35 @@
 
 Generic browser MCP tools let an agent *look* at a page. Runtime PoC testing needs
 an agent to **act** on it: strip an auth header, fulfill a canned response, delay a
-request to win a race, steal/set a cookie, replay a tampered request, and prove an
-XSS actually executed. `offsec-browser` exposes exactly those primitives over MCP,
-and can attach to **your real logged-in Chrome session** safely.
+request to win a race, steal/set a cookie, replay a tampered request, prove an
+XSS actually executed, **type at the OS level** (X11/Wayland) for native/desktop
+targets, and **search recorded traffic** for evidence. `offsec-browser` exposes
+exactly those primitives over MCP, and can attach to **your real logged-in Chrome
+session** safely.
+
+## v0.3.0 Highlights
+
+| New | Purpose |
+|---|---|
+| `wait_for` | Wait for text/selector/url/dialog — replaces flaky sleeps |
+| `snapshot` | Accessibility tree → stable UIDs for click/fill/press_key |
+| `click` / `fill` / `press_key` / `hover` / `drag` / `upload_file` | UID/selector-based interaction |
+| `handle_dialog` | Pre-configure alert/confirm/prompt (accept/dismiss/prompt text) |
+| `emulate` | Viewport, color scheme, media, locale, timezone, geolocation, UA |
+| `network_export` | HAR 1.2 or JSON evidence file (DevTools/Charles/Fiddler) |
+| `search_traffic` | Contains/regex over URL/headers/bodies, raw match, scrubbed excerpts |
+| `vault` | Host-scoped test credentials (put/list/get/remove, 0600, atomic) |
+| `keyboard_status` | Display server, installed backends (xdotool/ydotool/wtype), XKB layout |
+| `keyboard_type` | OS-level typing via xdotool/ydotool/wtype (delay, window targeting) |
+| `keyboard_key` | OS-level key/combo (Ctrl+Shift+T, Super, F11…) — xdotool/ydotool hold modifiers |
+
+**Pure logic modules** (`src/*.mjs`) — 61 unit tests (0 I/O), **config layering**
+(defaults < file < env < flags), **error taxonomy** with actionable messages,
+**identity registry sync** (fixes Playwright Cookie-header-in-event gap),
+**stderr privacy disclaimers** on every launch.
+
+All **25 v0.2.0 tool names, arguments, and result formats preserved** — existing
+agents/scripts continue to work.
 
 ## Features
 
@@ -45,6 +71,9 @@ and can attach to **your real logged-in Chrome session** safely.
 | **One-shot recon battery → evidence report** | `auto_recon` |
 | **Privilege-pair IDOR/BOLA harness** (isolated contexts, act-as-A/act-as-B) | `context_open`, `context_use`, `context_list`, `context_close`, `session_snapshot`, `session_restore` |
 | **DOM source→sink taint tracker** (DOM-XSS discovery) | `taint_scan` |
+| **OS-level keyboard (X11/Wayland)** — type/key outside browser DOM | `keyboard_status`, `keyboard_type`, `keyboard_key` |
+| **Credentials vault** — store test secrets per host | `vault` |
+| **Traffic search & export** — evidence-grade HAR/JSON | `search_traffic`, `network_export` |
 
 ## Goated features
 
@@ -215,12 +244,42 @@ cookies { action:"set", cookies:[{ name:"session", value:"attacker", url:"https:
 | `OFFSEC_BROWSER_ALLOWED_HOSTS` | comma list; restricts `goto`/`replay` to these hosts (unset = allow all) |
 | `OFFSEC_BROWSER_SHOT_DIR` | screenshot directory (default `~/.local/share/offsec-browser/shots`) |
 | `OFFSEC_BROWSER_PROFILE_DIR` | where profile copies are staged |
+| `OFFSEC_BROWSER_IDLE_MINUTES` | slot idle reaping minutes (default 30, 0 = disable) |
+| `OFFSEC_BROWSER_SCRUB` | `false` to disable secret scrubbing in model output |
+| `OFFSEC_BROWSER_KEYBOARD_BACKEND` | `auto` \| `xdotool` \| `ydotool` \| `wtype` \| `none` |
+| `OFFSEC_BROWSER_KEYBOARD_DELAY_MS` | delay between typed keys (default 12) |
+
+## OS-level Keyboard (v0.3.0)
+
+Type and send keys **outside the browser DOM** — for native/desktop-app targets,
+browser chrome, or input-method/layout behavior (unicode payloads, RTL, dead keys).
+
+```text
+keyboard_status           # shows display server, available backends, chosen backend, XKB layout
+keyboard_type { text: "hello world", delay_ms: 5 }   # types via chosen backend
+keyboard_key { keys: "ctrl+alt+t" }                   # combo via chosen backend
+```
+
+**Backends:**
+| Backend | Transport | Combo support | Window targeting |
+|---|---|---|---|
+| `xdotool` | X11 XTEST | ✅ hold modifiers | ✅ `--name` search+activate |
+| `ydotool` | uinput (daemon) | ✅ hold modifiers | ❌ focused session |
+| `wtype` | Wayland libei/uinput | ❌ sequential only | ❌ focused session |
+
+`pickBackend("auto")` prefers Wayland backend on Wayland, xdotool on X11. Explicit
+backend not available → friendly error with `apt install` hints.
+
+Configure via `OFFSEC_BROWSER_KEYBOARD_BACKEND`, `OFFSEC_BROWSER_KEYBOARD_DELAY_MS`,
+or per-call `backend` / `delay_ms` args.
 
 ## Testing
 
 ```bash
-npm test                      # 22 checks: every tool against a local test page
-node test/profile_safety_test.mjs   # proves copy-mode never modifies your profile
+npm run test:unit       # 61 pure unit tests (no I/O)
+npm run test:smoke      # 53 browser smoke tests (needs Chrome + Xvfb)
+npm run test:profile    # profile safety test (byte-identical copy proof)
+npm test                # all three
 ```
 
 ## Security & authorized use

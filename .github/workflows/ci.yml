@@ -1,0 +1,61 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+      - name: Install deps
+        run: npm ci
+      - name: Install Chromium (playwright-core)
+        run: npx playwright-core install chromium
+      - name: Install Xvfb + xdotool (for keyboard tests)
+        run: sudo apt-get update && sudo apt-get install -y xvfb xdotool
+      - name: Unit tests (no I/O)
+        run: xvfb-run -a npm run test:unit
+      - name: Smoke tests (full browser)
+        run: xvfb-run -a npm run test:smoke
+      - name: Profile safety test
+        run: xvfb-run -a npm run test:profile
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '20', cache: 'npm' }
+      - run: npm ci
+      - name: Syntax check all modules
+        run: |
+          for f in server.mjs src/*.mjs test/*.mjs; do
+            node --check "$f" || exit 1
+          done
+      - name: Check exports exist
+        run: |
+          node -e "
+            import('./src/cookies.mjs');
+            import('./src/credentials.mjs');
+            import('./src/guests.mjs');
+            import('./src/prepare.mjs');
+            import('./src/search.mjs');
+            import('./src/traffic.mjs');
+            import('./src/vaultstore.mjs');
+            import('./src/scrub.mjs');
+            import('./src/snapshot.mjs');
+            import('./src/config.mjs');
+            import('./src/input.mjs');
+            import('./src/format.mjs');
+            import('./src/har.mjs');
+            import('./src/keyboard.mjs');
+            import('./src/withTimeout.mjs');
+            import('./src/sites.mjs');
+            console.log('All src modules import OK');
+          "
